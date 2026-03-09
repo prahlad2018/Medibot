@@ -54,3 +54,16 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
+
+# AWS local payload/policy files (do not commit)
+deploy-user-keys.json
+apprunner-service.json
+apprunner-*.json
+medibot-*.json
+allow-passrole-*.json
+passrole-*.json
+
+# local HF deploy clone
+.deploy_hf_ui_docker/
+
+.deploy_hf_ui_docker/

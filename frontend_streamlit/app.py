@@ -10,6 +10,7 @@ import streamlit as st
 st.set_page_config(page_title="MediBot Chat UI", page_icon=":stethoscope:", layout="centered")
 
 DEFAULT_BACKEND_URL = os.getenv("MEDIBOT_BACKEND_URL", "http://127.0.0.1:8000")
+DEFAULT_API_TOKEN = os.getenv("MEDIBOT_API_TOKEN", "")
 REQUEST_TIMEOUT_SECONDS = 60
 
 
@@ -29,13 +30,18 @@ def initialize_session_state() -> None:
         ]
     if "backend_url" not in st.session_state:
         st.session_state["backend_url"] = DEFAULT_BACKEND_URL
+    if "api_token" not in st.session_state:
+        st.session_state["api_token"] = DEFAULT_API_TOKEN
 
 
-def call_backend(query: str, backend_url: str, thread_id: str) -> dict[str, Any]:
+def call_backend(query: str, backend_url: str, thread_id: str, api_token: str = "") -> dict[str, Any]:
     url = f"{backend_url}/predict"
     payload = {"query": query, "thread_id": thread_id}
+    headers = {}
+    if api_token.strip():
+        headers["Authorization"] = f"Bearer {api_token.strip()}"
 
-    response = requests.post(url, json=payload, timeout=REQUEST_TIMEOUT_SECONDS)
+    response = requests.post(url, json=payload, headers=headers, timeout=REQUEST_TIMEOUT_SECONDS)
     if response.status_code >= 400:
         error_detail = ""
         try:
@@ -111,6 +117,7 @@ def main() -> None:
     with st.sidebar:
         st.subheader("Connection")
         st.text_input("Backend URL", key="backend_url", help="Example: https://<space-name>.hf.space")
+        st.text_input("API Token (optional)", key="api_token", type="password")
         st.write(f"Thread ID: `{st.session_state['thread_id']}`")
         if st.button("Start New Conversation"):
             st.session_state["thread_id"] = f"streamlit_{uuid.uuid4().hex[:10]}"
@@ -141,6 +148,7 @@ def main() -> None:
                     query=user_prompt,
                     backend_url=get_backend_url(),
                     thread_id=st.session_state["thread_id"],
+                    api_token=st.session_state.get("api_token", ""),
                 )
                 answer = normalize_answer(result.get("answer", ""))
                 st.markdown(answer)

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Header, HTTPException, Request
 
 from app.models.schemas import HealthResponse, PredictRequest, PredictResponse
 
@@ -18,7 +18,14 @@ def health(request: Request) -> HealthResponse:
 
 
 @router.post("/predict", response_model=PredictResponse)
-def predict(payload: PredictRequest, request: Request) -> PredictResponse:
+def predict(payload: PredictRequest, request: Request, authorization: str | None = Header(default=None)) -> PredictResponse:
+    settings = request.app.state.settings
+    configured_token = settings.api_auth_token.strip()
+    if configured_token:
+        expected = f"Bearer {configured_token}"
+        if authorization != expected:
+            raise HTTPException(status_code=401, detail="Unauthorized. Provide valid Bearer token.")
+
     pipeline = request.app.state.rag_pipeline
     try:
         return pipeline.predict(payload.query, evaluate=True, thread_id=payload.thread_id)

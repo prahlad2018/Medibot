@@ -36,3 +36,27 @@ def test_health_and_predict_endpoints():
     p = client.post("/predict", json={"query": "I have fever"})
     assert p.status_code == 200
     assert p.json()["answer"] == "Test answer"
+
+
+def test_predict_auth_when_token_configured():
+    app = create_app()
+    app.state.rag_pipeline = StubPipeline()
+    app.state.settings.api_auth_token = "secret123"
+    client = TestClient(app)
+
+    no_auth = client.post("/predict", json={"query": "I have fever"})
+    assert no_auth.status_code == 401
+
+    wrong_auth = client.post(
+        "/predict",
+        json={"query": "I have fever"},
+        headers={"Authorization": "Bearer wrong"},
+    )
+    assert wrong_auth.status_code == 401
+
+    ok = client.post(
+        "/predict",
+        json={"query": "I have fever"},
+        headers={"Authorization": "Bearer secret123"},
+    )
+    assert ok.status_code == 200

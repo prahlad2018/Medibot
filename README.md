@@ -37,6 +37,7 @@ The orchestrator selects tools via ReAct and preserves context across turns usin
 
 - `GEMINI_API_KEY` (required)
 - `BACKEND_ENV` (default: `development`)
+- `API_AUTH_TOKEN` (optional; if set, `/predict` requires `Authorization: Bearer <token>`)
 - `VECTORSTORE_PATH` (default: `vectorstore/faiss_medibot_index`)
 - `DATA_DIR` (default: `data`)
 - `GEMINI_CHAT_MODEL` (default: `gemini-1.5-flash`)
@@ -58,6 +59,7 @@ Request:
 ```
 
 `thread_id` enables conversational memory across follow-up turns.
+If `API_AUTH_TOKEN` is configured, send header: `Authorization: Bearer <token>`.
 
 ## Run Locally
 
@@ -101,3 +103,19 @@ A separate Streamlit frontend is available in `frontend_streamlit/`.
 - UI app: `frontend_streamlit/app.py`
 - UI deps: `frontend_streamlit/requirements.txt`
 - Deploy guide: `STREAMLIT_UI_DEPLOYMENT.md`
+
+## AWS CI/CD Helper Scripts
+
+Reusable scripts:
+
+- `scripts/deploy.ps1`: runs tests (optional), builds image, pushes to ECR, triggers App Runner deployment
+- `scripts/verify.ps1`: checks App Runner status and tests `/health` + `/predict`
+
+Usage:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\deploy.ps1 -Profile medibot-deploy -Region us-east-1 -ServiceName medibot-backend -EcrRepository medibot-backend
+powershell -ExecutionPolicy Bypass -File .\scripts\verify.ps1 -Profile medibot-deploy -Region us-east-1 -ServiceName medibot-backend
+# token-protected verify:
+powershell -ExecutionPolicy Bypass -File .\scripts\verify.ps1 -Profile medibot-deploy -Region us-east-1 -ServiceName medibot-backend -ApiToken "your_api_auth_token"
+```

@@ -12,6 +12,7 @@ This guide explains how to run and deploy the Streamlit chatbot UI that connects
 
 - UI sends `POST /predict` requests to backend.
 - Backend URL is configurable with `MEDIBOT_BACKEND_URL`.
+- Optional token auth is supported via `MEDIBOT_API_TOKEN`.
 - Chat history is stored in Streamlit session state.
 - Conversation memory is preserved using `thread_id` passed to backend.
 - Loading spinner is shown while waiting for response.
@@ -33,6 +34,7 @@ Set backend URL (optional if using local backend on `http://127.0.0.1:8000`):
 
 ```powershell
 $env:MEDIBOT_BACKEND_URL="http://127.0.0.1:8000"
+$env:MEDIBOT_API_TOKEN="your_api_auth_token"
 ```
 
 Start UI:
@@ -59,6 +61,7 @@ Deploy frontend and backend in separate Spaces (recommended).
    - `requirements.txt`
 4. In Space settings, add Variable:
    - `MEDIBOT_BACKEND_URL=https://<your-backend-space>.hf.space`
+   - optional: `MEDIBOT_API_TOKEN=<your_api_auth_token>`
 5. Deploy and test chat flow.
 
 ## 5. Deploy UI via Git (separate repo)

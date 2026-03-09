@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     data_dir: str = Field(default="data", alias="DATA_DIR")
     gemini_chat_model: str = Field(default="gemini-1.5-flash", alias="GEMINI_CHAT_MODEL")
     gemini_embedding_model: str = Field(default="models/gemini-embedding-001", alias="GEMINI_EMBEDDING_MODEL")
+    api_auth_token: str = Field(default="", alias="API_AUTH_TOKEN")
 
     @property
     def vectorstore_dir(self) -> Path:
