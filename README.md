@@ -1,121 +1,72 @@
-# MediBot Backend
+# MediBot: A RAG and evaluation prototype
 
-MediBot is a FastAPI backend implementing the notebook-style **multi-agent medical assistant** with:
+MediBot is a portfolio project that turns a multi-agent notebook into a FastAPI service with a Streamlit demo. It explores how to retrieve supporting context, route a question to specialized tools, and return evaluation scores alongside a generated answer.
 
-- LangChain tools for specialized agents
-- LangGraph ReAct orchestration
-- Thread-based conversational memory (`MemorySaver`)
-- FAISS retrieval over medical CSV knowledge base
-- Gemini embeddings + chat model
-- LLM-as-judge evaluation (groundedness, correctness, semantic similarity)
+**Demo only.** This project is not clinically validated and is not intended for diagnosis or treatment. Use fictional examples, not patient or personal information.
 
-## Multi-Agent Architecture
+## How it works
 
-Each medical responsibility is handled by a dedicated agent tool:
+1. **Retrieve:** Gemini embeddings and FAISS retrieve relevant entries from the project's CSV knowledge base.
+2. **Orchestrate:** LangGraph routes the query to specialized LangChain tools. An in-memory checkpointer groups follow-ups by `thread_id`.
+3. **Evaluate:** The API returns an answer and, when available, retrieval, groundedness, correctness, and semantic similarity metrics.
 
-- `disease_diagnosis_agent`
-- `symptom_severity_agent`
-- `disease_description_agent`
-- `precaution_advisor_agent`
+### What the scores tell you
 
-The orchestrator selects tools via ReAct and preserves context across turns using `thread_id`.
+| Signal | What the implementation measures |
+| --- | --- |
+| Retrieval | Score and relevance label for the top FAISS match |
+| Groundedness | An LLM judge rates the answer against the retrieved text |
+| Correctness | An LLM judge rates the query and answer without an independent reference answer |
+| Semantic similarity | Cosine similarity between the query and answer embeddings |
 
-## Project Structure
+These are debugging signals, not validated accuracy metrics. A high similarity or judge score does not establish that an answer is correct. See the [evaluator implementation](app/services/evaluator.py) and [tests](tests/).
 
-- `app/main.py`: FastAPI app setup, middleware, startup initialization
-- `app/api/routes.py`: `/health` and `/predict`
-- `app/services/knowledge_base.py`: dataset loading/cleaning + KB document build
-- `app/services/retriever.py`: FAISS build/load/search
-- `app/services/llm_service.py`: Gemini model client + prompt invocation
-- `app/services/rag_pipeline.py`: multi-agent orchestration + retrieval + evaluation
-- `app/services/evaluator.py`: judge metrics and similarity scoring
-- `app/models/schemas.py`: request/response models
-- `app/core/config.py`: environment configuration
-- `app/core/logger.py`: structured JSON logging
+## Try it locally
 
-## Environment Variables
+**Docker Compose:** Create a local `.env` file in the repository root:
 
-- `GEMINI_API_KEY` (required)
-- `BACKEND_ENV` (default: `development`)
-- `API_AUTH_TOKEN` (optional; if set, `/predict` requires `Authorization: Bearer <token>`)
-- `VECTORSTORE_PATH` (default: `vectorstore/faiss_medibot_index`)
-- `DATA_DIR` (default: `data`)
-- `GEMINI_CHAT_MODEL` (default: `gemini-1.5-flash`)
-- `GEMINI_EMBEDDING_MODEL` (default: `models/gemini-embedding-001`)
-
-## API
-
-### `GET /health`
-Returns service state including vectorstore and multi-agent readiness.
-
-### `POST /predict`
-Request:
-
-```json
-{
-  "query": "I have high fever and cough",
-  "thread_id": "user_001"
-}
+```dotenv
+GEMINI_API_KEY=<your-api-key>
+GEMINI_CHAT_MODEL=<supported-chat-model-id>
 ```
 
-`thread_id` enables conversational memory across follow-up turns.
-If `API_AUTH_TOKEN` is configured, send header: `Authorization: Bearer <token>`.
-
-## Run Locally
-
-```bash
-python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload
-```
-
-## Tests
-
-```bash
-pytest -q
-```
-
-## Docker
-
-```bash
-docker build -t medibot-backend .
-docker run --rm -p 7860:7860 --env GEMINI_API_KEY=your_key medibot-backend
-```
-
-## Docker Compose (Backend + Streamlit UI)
-
-Run both services together:
+Choose a chat model available to your key from the [Gemini model list](https://ai.google.dev/gemini-api/docs/models). The repository's fallback chat model is a legacy identifier; set the override explicitly. Keep `.env` out of Git.
 
 ```bash
 docker compose up --build
 ```
 
-Endpoints:
+- Streamlit demo: <http://127.0.0.1:8501>
+- Backend readiness fields: <http://127.0.0.1:7860/health> (check `vectorstore_loaded` and `multi_agent_ready`)
+- Interactive API docs: <http://127.0.0.1:7860/docs> (open `POST /predict`, select **Try it out**, and use a fictional example with a unique `thread_id`)
 
-- Backend API: `http://127.0.0.1:7860`
-- Streamlit UI: `http://127.0.0.1:8501`
+**Python backend only:** From the repository root with Python 3.11, create and activate a virtual environment, then install and run the backend. It reads the same local `.env`.
 
-## Streamlit UI
-
-A separate Streamlit frontend is available in `frontend_streamlit/`.
-
-- UI app: `frontend_streamlit/app.py`
-- UI deps: `frontend_streamlit/requirements.txt`
-- Deploy guide: `STREAMLIT_UI_DEPLOYMENT.md`
-
-## AWS CI/CD Helper Scripts
-
-Reusable scripts:
-
-- `scripts/deploy.ps1`: runs tests (optional), builds image, pushes to ECR, triggers App Runner deployment
-- `scripts/verify.ps1`: checks App Runner status and tests `/health` + `/predict`
-
-Usage:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\deploy.ps1 -Profile medibot-deploy -Region us-east-1 -ServiceName medibot-backend -EcrRepository medibot-backend
-powershell -ExecutionPolicy Bypass -File .\scripts\verify.ps1 -Profile medibot-deploy -Region us-east-1 -ServiceName medibot-backend
-# token-protected verify:
-powershell -ExecutionPolicy Bypass -File .\scripts\verify.ps1 -Profile medibot-deploy -Region us-east-1 -ServiceName medibot-backend -ApiToken "your_api_auth_token"
+```bash
+python -m venv .venv
+# macOS/Linux: source .venv/bin/activate
+# PowerShell: .\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m uvicorn app.main:app --reload
 ```
+
+Without an explicit port, the Python backend listens at <http://127.0.0.1:8000/docs>.
+
+### Backend settings and tests
+
+- `GEMINI_API_KEY`: Gemini API credential. Keep it on the backend.
+- `GEMINI_CHAT_MODEL`: Chat model ID; set it explicitly for the demo.
+- `GEMINI_EMBEDDING_MODEL`: Embedding model ID. Keep it compatible with the saved FAISS index; changing it may require rebuilding the index.
+- `API_AUTH_TOKEN`: Optional bearer token for `POST /predict`. If enabled, API clients must send `Authorization: Bearer <token>`. For Streamlit token setup, see the [UI guide](STREAMLIT_UI_DEPLOYMENT.md).
+- `BACKEND_ENV`, `DATA_DIR`, and `VECTORSTORE_PATH`: Environment name and storage locations. Defaults are `development`, `data`, and `vectorstore/faiss_medibot_index`.
+
+```bash
+python -m pytest -q
+```
+
+## Explore the repo
+
+- [Original notebook](MediBot.ipynb) and [FastAPI routes](app/api/routes.py)
+- [Retrieval and orchestration pipeline](app/services/rag_pipeline.py)
+- [Streamlit app](frontend_streamlit/app.py) and [UI setup guide](STREAMLIT_UI_DEPLOYMENT.md)
+- [Deployment runbook](DEPLOYMENT_RUNBOOK.md), [production guide](PRODUCTION_GUIDE.md), and [AWS deployment and verification scripts](scripts/)
